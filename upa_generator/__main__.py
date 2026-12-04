@@ -66,6 +66,24 @@ def _landen(arg: str | None):
     return [x.strip().upper() for x in arg.split(",") if x.strip()] if arg else None
 
 
+OMSCHRIJVING_HELP = ("korte omschrijving voor het VrijeTekst-deel van de bestandsnaam; spaties en "
+                     "ongeldige tekens worden '-'. Leeg: gemaakt uit het bericht, bijv. MND20260301")
+
+
+def _uitvoermap(waarde: str) -> Path:
+    if waarde.lower().endswith(".xml"):
+        raise ValueError(f"-o is een map, geen bestand ({waarde}); de bestandsnaam wordt "
+                         f"UPA_<LhNr>_<IdBer>_<DatTdAanm>_<omschrijving>_UPA.xml")
+    return Path(waarde)
+
+
+def _schrijf_json(data, xml_pad: Path) -> Path:
+    pad = xml_pad.with_suffix(".json")
+    pad.write_text(json.dumps(_strip_none(data), indent=2, default=_json_default, ensure_ascii=False),
+                   encoding="utf-8")
+    return pad
+
+
 def _validate(args) -> int:
     """Valideer elk bestand tegen de XSD van zijn eigen jaar (uit de namespace),
     of tegen --xsd / --jaar als die zijn opgegeven."""
@@ -108,13 +126,16 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("jaren", help="toon de beschikbare UPA-jaren, XSD's en namespaces")
 
     s = sub.add_parser("sample", help="genereer een synthetisch, geldig UPA-bestand")
-    s.add_argument("-o", "--output", required=True, help="XML-uitvoerbestand")
+    s.add_argument("-o", "--output-dir", default=".",
+                   help="map voor het XML-bestand (standaard: huidige map); de naam wordt "
+                        "UPA_<LhNr>_<IdBer>_<DatTdAanm>_<omschrijving>_UPA.xml")
+    s.add_argument("--omschrijving", help=OMSCHRIJVING_HELP)
     s.add_argument("--werknemers", type=int, default=5)
     s.add_argument("--tijdvak", choices=["MND", "VWK"], default="MND")
     s.add_argument("--periode", type=int, default=1, help="1-12 (MND) of 1-13 (VWK)")
     s.add_argument("--seed", type=int, help="startwaarde voor de toevalsgenerator (reproduceerbare uitvoer)")
     s.add_argument("--lhnr", help="loonheffingennummer, bijv. 123456782L01")
-    s.add_argument("--werkgever", default="Voorbeeld Werkgever B.V.")
+    s.add_argument("--werkgever", help="naam van de werkgever (NmIP); standaard een bedrijfsnaam van Faker")
     s.add_argument("--regelingen", help="JSON-bestand met een lijst regelingen (zie README)")
     s.add_argument("--json-out", help="schrijf de invoergegevens ook als JSON (om aan te passen en opnieuw te bouwen)")
     s.add_argument("--overzicht", help="schrijf ook een CSV met BSN en naam per werknemer")
@@ -122,23 +143,31 @@ def main(argv: list[str] | None = None) -> int:
 
     j = sub.add_parser("jaar", help="genereer één bestand per tijdvak voor het hele jaar")
     j.add_argument("-o", "--output-dir", required=True, help="map voor de XML-bestanden")
+    j.add_argument("--omschrijving", help=OMSCHRIJVING_HELP)
     j.add_argument("--werknemers", type=int, default=5, help="totaal aantal werknemers over het jaar")
     j.add_argument("--tijdvak", choices=["MND", "VWK"], default="MND")
     j.add_argument("--seed", type=int, help="startwaarde voor de toevalsgenerator (reproduceerbare uitvoer)")
     j.add_argument("--lhnr", help="loonheffingennummer, bijv. 123456782L01")
-    j.add_argument("--werkgever", default="Voorbeeld Werkgever B.V.")
+    j.add_argument("--werkgever", help="naam van de werkgever (NmIP); standaard een bedrijfsnaam van Faker")
     j.add_argument("--regelingen", help="JSON-bestand met een lijst regelingen (zie README)")
     j.add_argument("--json", action="store_true", help="schrijf de invoergegevens ook als JSON per tijdvak")
     j.add_argument("--een-bestand", action="store_true",
                    help="schrijf ÉÉN bestand: het laatste (of --actueel) tijdvak als VolledigeAangifte en "
                         "alle eerdere tijdvakken als TijdvakCorrectie")
+    j.add_argument("--alleen-correcties", action="store_true",
+                   help="schrijf ÉÉN bestand met alleen TijdvakCorrectie-blokken, zonder TijdvakAangifte: "
+                        "alle 12 (MND) of 13 (VWK) tijdvakken, of tijdvak 1 t/m --actueel")
     j.add_argument("--actueel", type=int,
-                   help="bij --een-bestand: het actuele tijdvak (standaard: het laatste); latere tijdvakken vervallen")
+                   help="bij --een-bestand: het actuele tijdvak (standaard: het laatste); latere tijdvakken "
+                        "vervallen. Bij --alleen-correcties: het laatste tijdvak dat wordt meegenomen")
     _add_nummer_args(j)
 
     b = sub.add_parser("build", help="bouw UPA XML uit een JSON-bestand")
     b.add_argument("input", help="JSON-invoerbestand")
-    b.add_argument("-o", "--output", required=True)
+    b.add_argument("-o", "--output-dir", default=".",
+                   help="map voor het XML-bestand (standaard: huidige map); de naam wordt "
+                        "UPA_<LhNr>_<IdBer>_<DatTdAanm>_<omschrijving>_UPA.xml")
+    b.add_argument("--omschrijving", help=OMSCHRIJVING_HELP)
     b.add_argument("--no-validate", action="store_true", help="sla de XSD-validatie over")
     b.add_argument("--fit", action="store_true",
                    help="laat elementen weg die de XSD van het gekozen jaar niet kent (bijv. om een "
@@ -175,7 +204,7 @@ def main(argv: list[str] | None = None) -> int:
                 testnummers=args.testnummers, random_bsn=args.random_bsn,
                 buitenland_pct=args.buitenland_pct / 100, landen=_landen(args.landen), return_werknemers=True,
             )
-            builder.write(data, args.output)
+            pad = builder.write_to_dir(data, _uitvoermap(args.output_dir), args.omschrijving)
             if args.overzicht:
                 _write_overzicht(staf, Path(args.overzicht))
             if args.json_out:
@@ -183,11 +212,11 @@ def main(argv: list[str] | None = None) -> int:
                     json.dumps(_strip_none(data), indent=2, default=_json_default, ensure_ascii=False),
                     encoding="utf-8",
                 )
-            print(f"Geschreven: {args.output} ({args.werknemers} werknemers, {args.tijdvak} {args.periode}) - geldig")
+            print(f"Geschreven: {pad} ({args.werknemers} werknemers, {args.tijdvak} {args.periode}) - geldig")
 
         elif args.cmd == "jaar":
             regelingen = json.loads(Path(args.regelingen).read_text("utf-8")) if args.regelingen else None
-            out = Path(args.output_dir)
+            out = _uitvoermap(args.output_dir)
             out.mkdir(parents=True, exist_ok=True)
             reeks, staf = generate_year(
                 werknemers=args.werknemers, tijdvak_code=args.tijdvak, regelingen=regelingen,
@@ -199,30 +228,31 @@ def main(argv: list[str] | None = None) -> int:
             overzicht = out / "werknemers.csv"
             _write_overzicht(staf, overzicht)
             print(f"Geschreven: {overzicht} (BSN, naam per werknemer)")
+            if args.alleen_correcties:
+                data = combineer_tot_een_bericht(reeks, args.actueel, alleen_correcties=True)
+                pad = builder.write_to_dir(data, out, args.omschrijving)
+                if args.json:
+                    _schrijf_json(data, pad)
+                corr = data["AdministratieveEenheid"]["TijdvakCorrectie"]
+                print(f"Geschreven: {pad} ({len(corr)} TijdvakCorrectie, {corr[0]['DatAanvTv']} - "
+                      f"{corr[-1]['DatEindTv']}, geen TijdvakAangifte) - geldig")
+                return 0
             if args.een_bestand:
                 data = combineer_tot_een_bericht(reeks, args.actueel)
                 tv_act = next(tv for tv, _ in reeks if tv.nummer == (args.actueel or reeks[-1][0].nummer))
-                stem = f"upa_{tv_act.start.year}_{tv_act.code}_{tv_act.nummer:02d}_met_correcties"
-                builder.write(data, out / f"{stem}.xml")
+                pad = builder.write_to_dir(data, out, args.omschrijving)
                 if args.json:
-                    (out / f"{stem}.json").write_text(
-                        json.dumps(_strip_none(data), indent=2, default=_json_default, ensure_ascii=False),
-                        encoding="utf-8",
-                    )
+                    _schrijf_json(data, pad)
                 n_corr = len(data["AdministratieveEenheid"].get("TijdvakCorrectie", []))
-                print(f"Geschreven: {out / (stem + '.xml')} (VolledigeAangifte {tv_act.start} - {tv_act.eind} "
+                print(f"Geschreven: {pad} (VolledigeAangifte {tv_act.start} - {tv_act.eind} "
                       f"+ {n_corr} TijdvakCorrectie) - geldig")
                 return 0
             for tv, data in reeks:
-                stem = f"upa_{tv.start.year}_{tv.code}_{tv.nummer:02d}"
-                builder.write(data, out / f"{stem}.xml")
+                pad = builder.write_to_dir(data, out, args.omschrijving)
                 if args.json:
-                    (out / f"{stem}.json").write_text(
-                        json.dumps(_strip_none(data), indent=2, default=_json_default, ensure_ascii=False),
-                        encoding="utf-8",
-                    )
+                    _schrijf_json(data, pad)
                 n = len(data["AdministratieveEenheid"]["TijdvakAangifte"]["VolledigeAangifte"]["InkomstenverhoudingInitieel"])
-                print(f"Geschreven: {out / (stem + '.xml')} ({tv.start} - {tv.eind}, {n} ikv's) - geldig")
+                print(f"Geschreven: {pad} ({tv.start} - {tv.eind}, {n} ikv's) - geldig")
 
         elif args.cmd == "build":
             data = json.loads(Path(args.input).read_text("utf-8"))
@@ -230,8 +260,9 @@ def main(argv: list[str] | None = None) -> int:
                 data, dropped = builder.fit(data)
                 for d in dropped:
                     print(f"  weggelaten (niet in UPA {builder.year}): {d}")
-            builder.write(data, args.output, validate=not args.no_validate)
-            print(f"Geschreven: {args.output}" + ("" if args.no_validate else " - geldig"))
+            pad = builder.write_to_dir(data, _uitvoermap(args.output_dir), args.omschrijving,
+                                       validate=not args.no_validate)
+            print(f"Geschreven: {pad}" + ("" if args.no_validate else " - geldig"))
 
     except (UpaBuildError, UpaValidationError, ValueError, FileNotFoundError) as e:
         print(f"Fout: {e}", file=sys.stderr)

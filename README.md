@@ -8,7 +8,7 @@ gecontroleerd tegen de XSD van dat jaar voordat het wordt weggeschreven.
 ## Installatie
 
 ```bash
-pip install -r requirements.txt      # lxml (plus pytest voor de tests)
+pip install -r requirements.txt      # lxml en Faker (plus pytest voor de tests)
 ```
 
 ## UPA-jaren
@@ -55,37 +55,68 @@ gebruikt. Voor eerdere jaren worden ze met dezelfde regel berekend: tijdvak 1 lo
 van ISO-week 5, 9, …, 45, en tijdvak 13 loopt van de maandag van week 49 tot en met
 31 december. Dit levert precies de codelijst van 2026 op.
 
+## Bestandsnamen
+
+Gegenereerde bestanden krijgen altijd een naam volgens de UPA-conventie:
+
+```
+UPA_<LhNr>_<IdBer>_<DatTdAanm>_<VrijeTekst>_UPA.xml
+UPA_863972500L01_dc2574bdb94067edfe175330a11d459a_20260205_09000000_Test-acceptatie-maart_UPA.xml
+```
+
+* `LhNr`, `IdBer` en `DatTdAanm` komen uit het bericht zelf.
+* `DatTdAanm` staat als `YYYYMMDD_HH24MISSFF` (`FF` = honderdsten van seconden), zonder
+  tijdzone. Een tijdzone in het bericht wordt weggelaten; de tijd blijft zoals hij er staat.
+* `VrijeTekst` geef je op met `--omschrijving`. Zonder `--omschrijving` wordt die uit het
+  bericht gemaakt: `MND20260301` (tijdvakcode + begindatum),
+  `MND20261201-plus-11-correcties` (bij `--een-bestand`),
+  `correcties-MND20260101-tm-20261201` (bij `--alleen-correcties`) of
+  `correctie-MND20260201` (één correctie).
+* Geen spaties: spaties, tekens die niet in een bestandsnaam mogen en `_` in de
+  omschrijving worden `-`.
+* Maximaal 1000 tekens; zo nodig wordt de omschrijving ingekort.
+* `-o` is bij `sample`, `jaar` en `build` een **map** (bij `sample` en `build` standaard de
+  huidige map). Met `--json` / `--json-out` krijgt het JSON-bestand dezelfde naam met `.json`
+  (bij `--json-out` kies je zelf de naam).
+
 ## Opdrachtregel
 
 ```bash
 # Synthetisch testbestand: 10 werknemers, maart, maandaangifte (MND)
-python -m upa_generator sample -o upa_2026_03.xml --werknemers 10 --tijdvak MND --periode 3
+python -m upa_generator sample -o out --werknemers 10 --tijdvak MND --periode 3
 
 # Vierwekelijks (VWK), tijdvak 13, reproduceerbaar, en de invoer ook als JSON wegschrijven
-python -m upa_generator sample -o upa_vwk13.xml --tijdvak VWK --periode 13 --seed 42 --json-out invoer.json
+python -m upa_generator sample -o out --tijdvak VWK --periode 13 --seed 42 --json-out invoer.json --omschrijving "VWK 13 test"
 
 # Heel jaar: één bestand per tijdvak (12 x MND of 13 x VWK) in één map
 python -m upa_generator jaar -o out/2026 --werknemers 25 --tijdvak MND --seed 1
-#   -> out/2026/upa_2026_MND_01.xml ... upa_2026_MND_12.xml   (--json schrijft ook de JSON per tijdvak)
+#   -> out/2026/UPA_<LhNr>_<IdBer>_<DatTdAanm>_MND20260101_UPA.xml ... _MND20261201_UPA.xml
+#      (--json schrijft ook de JSON per tijdvak)
 #   -> out/2026/werknemers.csv   (BSN, naam, datums per werknemer)
 
 # Heel jaar in ÉÉN bestand: laatste tijdvak als VolledigeAangifte + eerdere tijdvakken als TijdvakCorrectie
 python -m upa_generator jaar -o out/2026 --werknemers 25 --een-bestand
-#   -> out/2026/upa_2026_MND_12_met_correcties.xml   (dec + 11 correcties; VWK: tijdvak 13 + 12)
+#   -> out/2026/UPA_..._MND20261201-plus-11-correcties_UPA.xml   (dec + 11 correcties; VWK: tijdvak 13 + 12)
 python -m upa_generator jaar -o out/2026 --een-bestand --actueel 6   # juni + correcties jan-mei
 
+# Heel jaar in ÉÉN bestand met ALLEEN correcties (geen TijdvakAangifte): 12 x MND of 13 x VWK
+python -m upa_generator jaar -o out/2026 --werknemers 25 --alleen-correcties
+#   -> out/2026/UPA_..._correcties-MND20260101-tm-20261201_UPA.xml
+python -m upa_generator jaar -o out/2026 --tijdvak VWK --alleen-correcties              # 13 correcties
+python -m upa_generator jaar -o out/2026 --alleen-correcties --actueel 6               # correcties jan-jun
+
 # XML bouwen uit eigen JSON (bijvoorbeeld een export uit het salarissysteem)
-python -m upa_generator build examples/correctie_input.json -o correctie.xml
+python -m upa_generator build examples/correctie_input.json -o out --omschrijving correctie-februari
 
 # Bestaande bestanden valideren (elk tegen de XSD van het eigen jaar)
 python -m upa_generator validate *.xml
 
 # Eerdere UPA-jaren
-python -m upa_generator --jaar 2024 sample -o upa_2024_03.xml --periode 3
+python -m upa_generator --jaar 2024 sample -o out/2024 --periode 3
 python -m upa_generator --jaar 2022 jaar -o out/2022 --tijdvak VWK --een-bestand
 
 # JSON van een ander jaar omzetten: elementen weglaten die het doeljaar niet kent
-python -m upa_generator --jaar 2025 build invoer_2026.json -o uit_2025.xml --fit
+python -m upa_generator --jaar 2025 build invoer_2026.json -o out/2025 --fit
 ```
 
 `build` is standaard streng: een element dat in het gekozen jaar niet bestaat, geeft een
@@ -106,6 +137,12 @@ Met `--een-bestand` wordt elk eerder tijdvak een `TijdvakCorrectie` met de bijbe
 `SaldoCorrectiesVoorgaandAangifteTijdvak` toegevoegd: de correcties herhalen de oorspronkelijke
 cijfers, dus het saldo is 0. In Python: `combineer_tot_een_bericht(reeks, actueel=None)`.
 
+**Alleen correcties:** de XSD staat ook een bericht toe met alleen `TijdvakCorrectie`-blokken
+(1 tot 13), zonder `TijdvakAangifte`. Met `--alleen-correcties` worden alle tijdvakken van het
+jaar een `TijdvakCorrectie` (12 bij MND, 13 bij VWK), of tijdvak 1 t/m `--actueel`. Het
+`Bericht` (IdBer, DatTdAanm) hoort bij het laatste tijdvak. In Python:
+`combineer_tot_een_bericht(reeks, alleen_correcties=True)`.
+
 In Python geeft `generate_year(werknemers=25, tijdvak_code="MND", seed=1)` een lijst met
 `(tijdvak, data)`; met `return_werknemers=True` krijg je `(lijst, werknemers)`.
 
@@ -123,31 +160,56 @@ werknemer krijgt een uniek BSN.
 * `--random-bsn` gebruikt in plaats daarvan willekeurige nummers die aan de elfproef voldoen.
 * Maximaal 807 werknemers per run met de standaardlijst.
 
+## Namen en adressen (Faker)
+
+Namen, voorletters, adressen, functies, de werkgeversnaam, de contactpersoon en het
+telefoonnummer komen van [Faker](https://faker.readthedocs.io), met de locale van het
+woonland (`nl_NL` voor Nederland, `de_DE` voor Duitsland, enz.). De code staat in
+`upa_generator/nepdata.py`.
+
+* De voornamen passen bij `Gesl` (1 = man, 2 = vrouw); `Voorl` zijn de beginletters ervan.
+* Faker levert Nederlandse achternamen mét voorvoegsel; dat wordt gesplitst in `Voorv`
+  ("van der") en `SignNm` ("Sloot").
+* Maximale lengtes (straat en woonplaats 24, voorletters 6, voorvoegsel 10, ...) komen uit
+  de XSD. Is een Faker-waarde te lang, dan wordt een nieuwe gevraagd en in het uiterste
+  geval ingekort. De Nederlandse postcode volgt het XSD-patroon `1234AB`.
+* `TelNr` bevat alleen cijfers, zoals de XSD-toelichting vraagt.
+* Zonder `--werkgever` maakt Faker de bedrijfsnaam (`NmIP`); bij `jaar` is dat het hele
+  jaar dezelfde.
+* `--seed` maakt ook de Faker-gegevens reproduceerbaar, zolang dezelfde Faker-versie is
+  geïnstalleerd.
+
+Beperkingen van Faker: postcode, woonplaats en regio zijn los van elkaar gekozen en horen
+dus niet echt bij elkaar, en functienamen zijn Engelstalig (Faker heeft geen Nederlandse
+beroepenlijst).
+
 ## Buitenlandse werknemers
 
 Standaard heeft 10% van de werknemers (afgerond, minimaal 1) een buitenlandse nationaliteit
 en woont in het buitenland:
 
-* Buitenlandse achternaam met diakrieten (Müller, Wiśniewski, García, …).
+* Naam en adres van Faker in de locale van het woonland (met diakrieten: Müller, Wiśniewski, García, …).
 * `Nat` gebruikt de code uit BRP Tabel 32 (Nationaliteitentabel). Nederlandse werknemers krijgen `0001`.
 * `AdresBuitenland` met `Str`, `HuisNr`, `Pc`, `Woonpl`, `Reg` en `LandCd` (ISO 3166 alpha-2),
-  in de adresstijl van het land zelf (bijvoorbeeld `47533 Kleve`, `ul. Długa 12/4`, `00-950 Warszawa`).
+  in de stijl van het land zelf (bijvoorbeeld een Poolse postcode `43-684` en huisnummer `24/33`).
+  `Reg` komt van Faker's `administrative_unit` (provincie, deelstaat, regio).
 
-| LandCd | Nat | Nationaliteit | Gewicht |
-|---|---|---|---|
-| BE | 0052 | Belgische | 25 |
-| DE | 0055 | Burger van de Bondsrepubliek Duitsland | 25 |
-| PL | 0072 | Poolse | 15 |
-| ES | 0077 | Spaanse | 7 |
-| IT | 0064 | Italiaanse | 7 |
-| FR | 0057 | Franse | 7 |
-| GB | 0060 | Brits burger | 6 |
-| RO | 0074 | Roemeense | 5 |
-| PT | 0073 | Portugese | 3 |
+| LandCd | Nat | Nationaliteit | Faker-locale | Gewicht |
+|---|---|---|---|---|
+| BE | 0052 | Belgische | nl_BE | 25 |
+| DE | 0055 | Burger van de Bondsrepubliek Duitsland | de_DE | 25 |
+| PL | 0072 | Poolse | pl_PL | 15 |
+| ES | 0077 | Spaanse | es_ES | 7 |
+| IT | 0064 | Italiaanse | it_IT | 7 |
+| FR | 0057 | Franse | fr_FR | 7 |
+| GB | 0060 | Brits burger | en_GB | 6 |
+| RO | 0074 | Roemeense | ro_RO | 5 |
+| PT | 0073 | Portugese | pt_PT | 3 |
 
 `--buitenland-pct 20` wijzigt het aandeel (`0` = iedereen Nederlands en woonachtig in NL), en
 `--landen BE,DE` beperkt de landen. De overzichts-CSV toont per werknemer nationaliteit,
-woonland en woonplaats. Namen, straten en plaatsen staan in `upa_generator/buitenland.py`.
+woonland en woonplaats. De tabel hierboven (Tabel 32-codes, locale, gewicht) staat in
+`upa_generator/buitenland.py`; een land toevoegen is één regel met een bestaande Faker-locale.
 
 Opties van `sample`: `--werknemers`, `--tijdvak MND|VWK`, `--periode`, `--seed`, `--lhnr`,
 `--werkgever`, `--regelingen regelingen.json`, `--json-out`, `--overzicht werknemers.csv`,
@@ -171,10 +233,12 @@ from upa_generator import UpaXmlBuilder, generate_sample, available_years, build
 builder = UpaXmlBuilder(year=2024)              # nieuwste jaar: UpaXmlBuilder(); of UpaXmlBuilder("andere.xsd")
 data = generate_sample(werknemers=5, tijdvak_code="MND", periode=1, seed=1, jaar=2024)
 data["AdministratieveEenheid"]["NmIP"] = "Mijn Werkgever B.V."
-builder.write(data, "upa.xml")                  # valideert tegen de XSD van 2024
+pad = builder.write_to_dir(data, "out", "mijn test")   # valideert tegen de XSD van 2024
+# -> out/UPA_<LhNr>_<IdBer>_<DatTdAanm>_mijn-test_UPA.xml
+# builder.write(data, "eigen_naam.xml") schrijft naar een zelfgekozen pad
 
 available_years()                               # [2020, 2021, 2022, 2023, 2024, 2025, 2026]
-builder_for_document("upa.xml").year            # 2024, uit de namespace
+builder_for_document(pad).year                  # 2024, uit de namespace
 data, weggelaten = UpaXmlBuilder(year=2025).fit(data)   # elementen weglaten die 2025 niet kent
 ```
 
@@ -201,8 +265,10 @@ en `SaldoCorrectiesVoorgaandAangifteTijdvak`. Zie `examples/`.
 | `upa_generator/schema.py` | Vindt de XSD per jaar in `xsd/`; leest elementvolgorde, types, decimalen, opsommingen en namespace |
 | `upa_generator/builder.py` | dict/JSON → XML + XSD-validatie |
 | `upa_generator/testnummers.py` + `data/` | Officiële test-BSN's van RvIG |
-| `upa_generator/buitenland.py` | Buitenlandse namen, nationaliteitscodes (Tabel 32) en adressen |
-| `upa_generator/testdata.py` | Synthetische data: test-BSN's, LhNr met elfproef, MND/VWK-tijdvakken, collectieve totalen berekend uit de individuele regels |
+| `upa_generator/nepdata.py` | Namen, adressen, functies, werkgever, contactpersoon en telefoonnummer via Faker |
+| `upa_generator/buitenland.py` | Landen: nationaliteitscodes (Tabel 32), Faker-locale en gewicht |
+| `upa_generator/testdata.py` | Synthetische data: personen via `nepdata.py`, test-BSN's, LhNr met elfproef, MND/VWK-tijdvakken, collectieve totalen berekend uit de individuele regels |
+| `upa_generator/bestandsnaam.py` | Bestandsnaam `UPA_<LhNr>_<IdBer>_<DatTdAanm>_<VrijeTekst>_UPA.xml` |
 | `upa_generator/__main__.py` | Opdrachtregel (CLI) |
 | `xsd/` | `upa_<jaar>_request.xsd` per UPA-jaar (2020 als zip) |
 | `tests/` | pytest: alle 12 MND- en 13 VWK-tijdvakken, jaarreeksen, totalen, foutafhandeling; `test_jaren.py`: elk jaar, namespaces, jaarspecifieke elementen, VWK-datums |

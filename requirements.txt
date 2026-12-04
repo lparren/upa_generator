@@ -1,4 +1,5 @@
 lxml>=4.9
+faker>=30
 pytest>=7
 # optioneel, alleen voor --testnummers met een .ods-bestand:
 # pandas

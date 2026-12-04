@@ -111,6 +111,7 @@ class ElementDef:
     children: list["ElementDef"] = field(default_factory=list)
     attributes: list[str] = field(default_factory=list)
     fraction_digits: int | None = None   # uit de facetten van het simple type
+    max_length: int | None = None        # maxLength (of length) uit de facetten
     in_choice: bool = False              # alternatief binnen een xs:choice
 
     @property
@@ -161,8 +162,9 @@ class UpaSchema:
     def _strip(type_name: str | None) -> str | None:
         return type_name.split(":", 1)[1] if type_name and ":" in type_name else type_name
 
-    def _fraction_digits(self, node: etree._Element, type_name: str | None) -> int | None:
-        """fractionDigits-facet van het simple type van een element (volgt de restriction-bases)."""
+    def _facet(self, node: etree._Element, type_name: str | None, *facets: str) -> int | None:
+        """Eerste gevonden facet (bijv. fractionDigits) van het simple type van een
+        element; volgt de restriction-bases."""
         st = node.find(_q("simpleType"))
         seen = set()
         if st is None and type_name in self._simple_types:
@@ -171,15 +173,19 @@ class UpaSchema:
             res = st.find(_q("restriction"))
             if res is None:
                 return None
-            fd = res.find(_q("fractionDigits"))
-            if fd is not None:
-                return int(fd.get("value"))
+            for facet in facets:
+                f = res.find(_q(facet))
+                if f is not None:
+                    return int(f.get("value"))
             base = self._strip(res.get("base"))
             if base in seen:
                 return None
             seen.add(base)
             st = self._simple_types.get(base)
         return None
+
+    def _fraction_digits(self, node: etree._Element, type_name: str | None) -> int | None:
+        return self._facet(node, type_name, "fractionDigits")
 
     def _element_def(self, node: etree._Element, _stack: tuple[str, ...] = (),
                      in_choice: bool = False) -> ElementDef:
@@ -198,6 +204,7 @@ class UpaSchema:
         )
         if complex_node is None:
             el.fraction_digits = self._fraction_digits(node, type_name)
+            el.max_length = self._facet(node, type_name, "maxLength", "length")
             return el
         key = type_name or f"anon:{name}"
         if key in _stack:  # bescherming tegen recursieve types
@@ -247,6 +254,27 @@ class UpaSchema:
         for part in [p for p in path.split("/") if p]:
             el = el.child(part) if el else None
         return el
+
+    def zoek(self, naam: str) -> ElementDef | None:
+        """Eerste element met deze naam, ergens in de boom (diepte eerst)."""
+        stapel = [self.root]
+        while stapel:
+            el = stapel.pop(0)
+            if el.name == naam:
+                return el
+            stapel[0:0] = el.children
+        return None
+
+    def max_lengte(self, pad: str) -> int | None:
+        """maxLength van een element, gezocht als ``'Ouder/Kind'`` (``Ouder`` overal in de boom).
+
+        Voorbeeld: ``max_lengte('AdresBuitenland/Str')`` → 24.
+        """
+        delen = [p for p in pad.split("/") if p]
+        el = self.zoek(delen[0])
+        for deel in delen[1:]:
+            el = el.child(deel) if el else None
+        return el.max_length if el else None
 
     def prune(self, data: Any, el_def: ElementDef | None = None, path: str = "") -> tuple[Any, list[str]]:
         """Laat sleutels weg die de XSD van dit jaar niet kent.

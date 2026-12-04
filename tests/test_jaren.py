@@ -113,23 +113,30 @@ def test_unknown_year(tmp_path):
         xsd_for_year(2019, tmp_path)
 
 
+def _enige_xml(map_):
+    bestanden = sorted(map_.glob("*.xml"))
+    assert len(bestanden) == 1, bestanden
+    return bestanden[0]
+
+
 def test_cli_jaar_and_autodetect(tmp_path, capsys):
-    out = tmp_path / "s.xml"
-    assert main(["--jaar", "2022", "sample", "-o", str(out), "--werknemers", "2", "--seed", "1"]) == 0
+    assert main(["--jaar", "2022", "sample", "-o", str(tmp_path), "--werknemers", "2", "--seed", "1"]) == 0
+    out = _enige_xml(tmp_path)
     assert etree.QName(etree.parse(str(out)).getroot()).namespace == ns(2022)
     assert main(["validate", str(out)]) == 0
     assert "UPA 2022" in capsys.readouterr().out
     assert main(["--jaar", "2026", "validate", str(out)]) == 1
-    assert main(["--jaar", "1999", "sample", "-o", str(out)]) == 1
+    assert main(["--jaar", "1999", "sample", "-o", str(tmp_path / "x")]) == 1
     assert main(["jaren"]) == 0
 
 
 def test_cli_jaar_optie_na_subcommando(tmp_path):
-    out = tmp_path / "s.xml"
-    assert main(["sample", "-o", str(out), "--werknemers", "2", "--seed", "1", "--jaar", "2022"]) == 0
-    assert etree.QName(etree.parse(str(out)).getroot()).namespace == ns(2022)
+    a, b = tmp_path / "a", tmp_path / "b"
+    assert main(["sample", "-o", str(a), "--werknemers", "2", "--seed", "1", "--jaar", "2022"]) == 0
+    assert etree.QName(etree.parse(str(_enige_xml(a))).getroot()).namespace == ns(2022)
     # optie vóór het subcommando blijft gelden als hij erna ontbreekt
-    assert main(["--jaar", "2023", "sample", "-o", str(out), "--werknemers", "2"]) == 0
+    assert main(["--jaar", "2023", "sample", "-o", str(b), "--werknemers", "2"]) == 0
+    out = _enige_xml(b)
     assert etree.QName(etree.parse(str(out)).getroot()).namespace == ns(2023)
     assert main(["--jaar", "2026", "validate", str(out), "--jaar", "2023"]) == 0
 
@@ -137,4 +144,31 @@ def test_cli_jaar_optie_na_subcommando(tmp_path):
 def test_cli_jaar_een_bestand(tmp_path):
     assert main(["--jaar", "2023", "jaar", "-o", str(tmp_path), "--werknemers", "5",
                  "--seed", "2", "--een-bestand"]) == 0
-    assert (tmp_path / "upa_2023_MND_12_met_correcties.xml").exists()
+    naam = _enige_xml(tmp_path).name
+    assert naam.startswith("UPA_") and naam.endswith("-plus-11-correcties_UPA.xml")
+
+
+@pytest.mark.parametrize("jaar", JAREN)
+@pytest.mark.parametrize("code,n", [("MND", 12), ("VWK", 13)])
+def test_alleen_correcties(jaar, code, n):
+    reeks = generate_year(werknemers=8, tijdvak_code=code, seed=jaar, jaar=jaar)
+    data = combineer_tot_een_bericht(reeks, alleen_correcties=True)
+    ae = data["AdministratieveEenheid"]
+    assert "TijdvakAangifte" not in ae
+    corr = ae["TijdvakCorrectie"]
+    assert len(corr) == n
+    assert [c["DatAanvTv"] for c in corr] == [tv.start for tv, _ in reeks]
+    tree = UpaXmlBuilder(year=jaar).build(data)
+    assert tree.find(f".//{{{ns(jaar)}}}TijdvakAangifte") is None
+    # met actueel: tijdvak 1 t/m actueel
+    assert len(combineer_tot_een_bericht(reeks, 4, alleen_correcties=True)["AdministratieveEenheid"]["TijdvakCorrectie"]) == 4
+
+
+def test_cli_alleen_correcties(tmp_path):
+    assert main(["jaar", "-o", str(tmp_path), "--tijdvak", "VWK", "--werknemers", "4", "--seed", "1",
+                 "--alleen-correcties", "--jaar", "2025"]) == 0
+    naam = _enige_xml(tmp_path).name
+    assert naam.endswith("_correcties-VWK20250101-tm-20251201_UPA.xml"), naam
+    tree = etree.parse(str(tmp_path / naam))
+    assert len(tree.findall(f".//{{{ns(2025)}}}TijdvakCorrectie")) == 13
+    assert main(["validate", str(tmp_path / naam)]) == 0

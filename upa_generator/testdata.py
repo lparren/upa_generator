@@ -1,7 +1,8 @@
 """Genereer realistische, schema-geldige synthetische UPA-data (om te testen).
 
-Alle personen en bedragen zijn fictief. BSN's komen uit de officiële test-BSN-lijst
-van RvIG (zie testnummers.py). Met ``random_bsn=True`` worden in plaats daarvan
+Alle personen en bedragen zijn fictief. Namen, adressen, functies, bedrijfsnaam,
+contactpersoon en telefoonnummer komen van Faker (zie nepdata.py). BSN's komen uit
+de officiële test-BSN-lijst van RvIG (zie testnummers.py). Met ``random_bsn=True`` worden in plaats daarvan
 willekeurige nummers gebruikt die aan de elfproef voldoen. Het loonheffingennummer
 is een willekeurig nummer dat aan de elfproef voldoet. Codewaarden (SrtIV, LbTab, ...)
 zijn plausibele standaardwaarden en zeggen niets over een echt dienstverband.
@@ -23,7 +24,8 @@ from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP
 
 from .schema import UpaSchema, available_years, load_schema
-from .buitenland import LANDEN, NAT_NEDERLANDSE, buitenlandse_persoon, kies_land
+from .buitenland import LANDEN, NAT_NEDERLANDSE, kies_land
+from .nepdata import NepData
 from .testnummers import load_testnummers
 
 TWO = Decimal("0.01")
@@ -113,21 +115,6 @@ def tijdvak(code: str, nummer: int, year: int, xsd_path=None) -> Tijdvak:
     raise ValueError("tijdvakcode moet MND of VWK zijn")
 
 
-# ------------------------------------------------------------ fictieve personen
-_ACHTERNAMEN = [
-    ("", "Jansen"), ("de", "Vries"), ("van den", "Berg"), ("", "Bakker"), ("van", "Dijk"),
-    ("", "Visser"), ("", "Smit"), ("", "Meijer"), ("de", "Boer"), ("", "Mulder"),
-    ("de", "Groot"), ("", "Bos"), ("", "Vos"), ("", "Peters"), ("", "Hendriks"),
-    ("van", "Leeuwen"), ("", "Dekker"), ("", "Brouwer"), ("de", "Wit"), ("", "Dijkstra"),
-]
-_STRATEN = ["Kerkstraat", "Dorpsstraat", "Schoolstraat", "Molenweg", "Stationsweg",
-            "Julianastraat", "Beatrixlaan", "Parallelweg", "Eikenlaan", "Industrieweg"]
-_PLAATSEN = [("1011", "Amsterdam"), ("3011", "Rotterdam"), ("2511", "Den Haag"),
-             ("3511", "Utrecht"), ("5611", "Eindhoven"), ("9711", "Groningen"),
-             ("6811", "Arnhem"), ("8011", "Zwolle")]
-_FUNCTIES = ["Medewerker administratie", "Projectleider", "Consultant", "Teamleider",
-             "Software developer", "Salarisadministrateur", "Accountmanager", "Adviseur"]
-
 DEFAULT_REGELINGEN = [
     # premie_pct = totale premie als fractie van de grondslag,
     # wkn_aandeel = deel van de premie voor rekening van de werknemer.
@@ -169,12 +156,13 @@ class Werknemer:
         return self.dat_aanv <= tv.eind and (self.dat_eind is None or self.dat_eind >= tv.start)
 
 
-def _make_werknemer(rng: random.Random, i: int, year: int,
+def _make_werknemer(rng: random.Random, nep: NepData, i: int, year: int,
                     aanv_van: dt.date | None, aanv_tot: dt.date,
                     eind_venster: tuple[dt.date, dt.date], kans_uit_dienst: float = 0.1,
                     bsn: str | None = None,
                     buitenland_land: str | None = None) -> Werknemer:
-    voorv, achternaam = rng.choice(_ACHTERNAMEN)
+    gesl = rng.choice([1, 2])
+    persoon = nep.persoon(gesl, buitenland_land)
     gebdat = _random_date(rng, dt.date(year - 66, 1, 1), dt.date(year - 19, 12, 31))
     eerste_werkdag = max(dt.date(gebdat.year + 19, 1, 1), dt.date(2005, 1, 1))
     van = aanv_van or min(eerste_werkdag, aanv_tot)
@@ -183,36 +171,23 @@ def _make_werknemer(rng: random.Random, i: int, year: int,
     if rng.random() < kans_uit_dienst:
         dat_eind = _random_date(rng, max(dat_aanv, eind_venster[0]), eind_venster[1])
     norm_uren = Decimal(rng.choice([36, 38, 40]))
-    pc_cijfers, woonplaats = rng.choice(_PLAATSEN)
-    letters = "ABCDEFGHJKLMNPRSTVWXZ"
-    adres = {
-        "Str": rng.choice(_STRATEN),
-        "HuisNr": rng.randint(1, 250),
-        "Pc": f"{pc_cijfers}{rng.choice(letters)}{rng.choice(letters)}",
-        "Woonpl": woonplaats,
-    }
-    nat, land = NAT_NEDERLANDSE, None
-    if buitenland_land:
-        bp = buitenlandse_persoon(rng, buitenland_land)
-        voorv, achternaam = "", bp["achternaam"]
-        nat, land, adres = bp["nat"], bp["land"], bp["adres"]
     return Werknemer(
         num_iv=i,
         bsn=bsn or random_elfproef_number(rng),
-        voorl="".join(rng.choice("ABCDEFGHIJKLMNPRSTW") for _ in range(rng.randint(1, 2))),
-        voorv=voorv or None,
-        achternaam=achternaam,
+        voorl=persoon["voorl"],
+        voorv=persoon["voorv"],
+        achternaam=persoon["achternaam"],
         gebdat=gebdat,
-        gesl=rng.choice([1, 2]),
+        gesl=gesl,
         dat_aanv=dat_aanv,
         dat_eind=dat_eind,
         norm_uren=norm_uren,
         pt=Decimal(rng.choice([100, 100, 100, 90, 80, 60, 50])),
         jaarsalaris=Decimal(rng.randrange(30_000, 95_000, 500)),
-        functie=rng.choice(_FUNCTIES),
-        adres=adres,
-        nat=nat,
-        land=land,
+        functie=nep.functie(),
+        adres=persoon["adres"],
+        nat=persoon["nat"],
+        land=persoon["land"],
     )
 
 
@@ -360,7 +335,8 @@ def _ikv_voor_tijdvak(w: Werknemer, tv: Tijdvak, regelingen: list[dict], totals:
 
 
 def _aangifte(rng: random.Random, tv: Tijdvak, werknemers: list[Werknemer], regelingen: list[dict],
-              lhnr: str, relnr: str, werkgever: str, schema: UpaSchema) -> dict:
+              lhnr: str, relnr: str, werkgever: str, schema: UpaSchema,
+              contact: tuple[str, str]) -> dict:
     totals: "OrderedDict[tuple, dict]" = OrderedDict()
     ikvs = [_ikv_voor_tijdvak(w, tv, regelingen, totals) for w in werknemers if w.actief_in(tv)]
     totaal_regelingen = [
@@ -383,10 +359,10 @@ def _aangifte(rng: random.Random, tv: Tijdvak, werknemers: list[Werknemer], rege
             "IdBer": uuid.UUID(int=rng.getrandbits(128)).hex,
             # Ingediend een paar dagen na het einde van het tijdvak.
             "DatTdAanm": dt.datetime.combine(tv.eind + dt.timedelta(days=5), dt.time(9, 0)),
-            "ContPers": "Afdeling Salarisadministratie",
-            "TelNr": "0201234567",
+            "ContPers": contact[0],
+            "TelNr": contact[1],
             "RelNr": relnr,
-            "GebrSwPakket": "upa_generator 1.1",
+            "GebrSwPakket": "upa_generator 1.2",
             "IdLcr": "LCR000001",
             "NmLcr": "Voorbeeld Loonsoftware",
         },
@@ -416,7 +392,7 @@ def generate_sample(
     regelingen: list[dict] | None = None,
     seed: int | None = None,
     loonheffingennummer: str | None = None,
-    werkgever: str = "Voorbeeld Werkgever B.V.",
+    werkgever: str | None = None,
     xsd_path=None,
     jaar: int | None = None,
     testnummers=None,
@@ -429,19 +405,23 @@ def generate_sample(
 
     ``jaar`` kiest het UPA-jaar (de XSD daarvan uit de map ``xsd``); standaard is
     dat het nieuwste jaar. ``xsd_path`` kiest in plaats daarvan een opgegeven XSD.
+    Zonder ``werkgever`` maakt Faker een bedrijfsnaam.
     """
     rng = random.Random(seed)
     schema = load_schema(xsd_path, jaar)
     year = schema.year
     tv = tijdvak(tijdvak_code, periode, year, schema.xsd_path)
+    nep = NepData(rng, schema)
+    werkgever = werkgever or nep.bedrijfsnaam()
+    contact = (nep.contactpersoon(), nep.telefoonnummer())
     lhnr = loonheffingennummer or random_loonheffingennummer(rng)
     relnr = f"{rng.randint(0, 99_999_999):08d}"
     bsns = _ken_bsns_toe(rng, werknemers, testnummers, random_bsn)
     woonlanden = _kies_woonlanden(rng, werknemers, buitenland_pct, landen)
-    staf = [_make_werknemer(rng, i, year, None, tv.start, (tv.start, tv.eind), bsn=bsns[i - 1],
+    staf = [_make_werknemer(rng, nep, i, year, None, tv.start, (tv.start, tv.eind), bsn=bsns[i - 1],
                             buitenland_land=woonlanden[i - 1])
             for i in range(1, werknemers + 1)]
-    data = _aangifte(rng, tv, staf, regelingen or DEFAULT_REGELINGEN, lhnr, relnr, werkgever, schema)
+    data = _aangifte(rng, tv, staf, regelingen or DEFAULT_REGELINGEN, lhnr, relnr, werkgever, schema, contact)
     return (data, staf) if return_werknemers else data
 
 
@@ -451,7 +431,7 @@ def generate_year(
     regelingen: list[dict] | None = None,
     seed: int | None = None,
     loonheffingennummer: str | None = None,
-    werkgever: str = "Voorbeeld Werkgever B.V.",
+    werkgever: str | None = None,
     xsd_path=None,
     jaar: int | None = None,
     kans_in_dienst: float = 0.15,
@@ -476,6 +456,9 @@ def generate_year(
     code = tijdvak_code.upper()
     tijdvakken = [tijdvak(code, n, year, schema.xsd_path) for n in range(1, (12 if code == "MND" else 13) + 1)]
     jan1, dec31 = dt.date(year, 1, 1), dt.date(year, 12, 31)
+    nep = NepData(rng, schema)
+    werkgever = werkgever or nep.bedrijfsnaam()     # het hele jaar dezelfde werkgever
+    contact = (nep.contactpersoon(), nep.telefoonnummer())
     lhnr = loonheffingennummer or random_loonheffingennummer(rng)
     relnr = f"{rng.randint(0, 99_999_999):08d}"
 
@@ -485,28 +468,35 @@ def generate_year(
     for i in range(1, werknemers + 1):
         bsn = bsns[i - 1]
         if rng.random() < kans_in_dienst:   # komt in de loop van het jaar in dienst
-            w = _make_werknemer(rng, i, year, jan1 + dt.timedelta(days=1), dt.date(year, 12, 1),
+            w = _make_werknemer(rng, nep, i, year, jan1 + dt.timedelta(days=1), dt.date(year, 12, 1),
                                 (jan1, dec31), kans_uit_dienst, bsn=bsn,
                                 buitenland_land=woonlanden[i - 1])
         else:                               # al in dienst op 1 januari
-            w = _make_werknemer(rng, i, year, None, jan1 - dt.timedelta(days=1),
+            w = _make_werknemer(rng, nep, i, year, None, jan1 - dt.timedelta(days=1),
                                 (jan1, dec31), kans_uit_dienst, bsn=bsn,
                                 buitenland_land=woonlanden[i - 1])
         staf.append(w)
 
     regs = regelingen or DEFAULT_REGELINGEN
-    reeks = [(tv, _aangifte(rng, tv, staf, regs, lhnr, relnr, werkgever, schema)) for tv in tijdvakken]
+    reeks = [(tv, _aangifte(rng, tv, staf, regs, lhnr, relnr, werkgever, schema, contact)) for tv in tijdvakken]
     return (reeks, staf) if return_werknemers else reeks
 
 
-def combineer_tot_een_bericht(reeks: list[tuple[Tijdvak, dict]], actueel: int | None = None) -> dict:
+def combineer_tot_een_bericht(reeks: list[tuple[Tijdvak, dict]], actueel: int | None = None,
+                              alleen_correcties: bool = False) -> dict:
     """Voeg aangiftes per tijdvak samen tot één bericht.
 
     De XSD staat per bestand één TijdvakAangifte (met de VolledigeAangifte) toe,
-    plus TijdvakCorrectie-blokken voor eerdere tijdvakken. Tijdvak ``actueel``
-    (standaard: het laatste) wordt de VolledigeAangifte; alle eerdere tijdvakken
-    worden toegevoegd als TijdvakCorrectie met hun totalen en inkomstenverhoudingen.
-    Tijdvakken na ``actueel`` vervallen.
+    plus maximaal 13 TijdvakCorrectie-blokken, óf alleen 1 tot 13 TijdvakCorrectie-blokken.
+
+    * Standaard wordt tijdvak ``actueel`` (standaard: het laatste) de VolledigeAangifte
+      en worden alle eerdere tijdvakken TijdvakCorrectie.
+    * Met ``alleen_correcties=True`` is er geen TijdvakAangifte: tijdvak 1 tot en met
+      ``actueel`` (standaard: alle 12 bij MND of 13 bij VWK) worden TijdvakCorrectie.
+
+    Elke correctie bevat de totalen en inkomstenverhoudingen van dat tijdvak.
+    Tijdvakken na ``actueel`` vervallen. Het Bericht (IdBer, DatTdAanm, ...) komt van
+    tijdvak ``actueel``.
     """
     nummers = [tv.nummer for tv, _ in reeks]
     actueel = actueel or nummers[-1]
@@ -517,7 +507,7 @@ def combineer_tot_een_bericht(reeks: list[tuple[Tijdvak, dict]], actueel: int | 
     data = {k: (dict(v) if isinstance(v, dict) else v) for k, v in basis.items()}
     ae = dict(data["AdministratieveEenheid"])
     correcties = []
-    for tv, d in reeks[:idx]:
+    for tv, d in reeks[: idx + 1 if alleen_correcties else idx]:
         va = d["AdministratieveEenheid"]["TijdvakAangifte"]["VolledigeAangifte"]
         correcties.append({
             "DatAanvTv": tv.start,
@@ -527,5 +517,7 @@ def combineer_tot_een_bericht(reeks: list[tuple[Tijdvak, dict]], actueel: int | 
         })
     if correcties:
         ae["TijdvakCorrectie"] = correcties
+    if alleen_correcties:
+        del ae["TijdvakAangifte"]
     data["AdministratieveEenheid"] = ae
     return data

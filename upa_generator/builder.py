@@ -22,6 +22,7 @@ from typing import Any
 
 from lxml import etree
 
+from .bestandsnaam import maak_bestandsnaam
 from .schema import ElementDef, UpaSchema, load_schema, schema_for_namespace
 
 
@@ -95,8 +96,20 @@ class UpaXmlBuilder:
         return etree.tostring(tree, xml_declaration=True, encoding="UTF-8", pretty_print=True)
 
     def write(self, data: dict, path: str | Path, validate: bool = True) -> Path:
+        """Schrijf naar een opgegeven pad (naam naar keuze)."""
         path = Path(path)
         path.write_bytes(self.to_bytes(data, validate=validate))
+        return path
+
+    def write_to_dir(self, data: dict, map: str | Path = ".", vrije_tekst: str | None = None,
+                     validate: bool = True) -> Path:
+        """Schrijf naar ``map`` met een naam volgens de UPA-conventie:
+        ``UPA_<LhNr>_<IdBer>_<DatTdAanm>_<VrijeTekst>_UPA.xml`` (zie bestandsnaam.py)."""
+        tree = self.build(data, validate=validate)
+        map = Path(map)
+        map.mkdir(parents=True, exist_ok=True)
+        path = map / maak_bestandsnaam(tree, vrije_tekst)
+        path.write_bytes(etree.tostring(tree, xml_declaration=True, encoding="UTF-8", pretty_print=True))
         return path
 
     def validate(self, xml: etree._ElementTree | etree._Element | str | Path | bytes) -> None:
