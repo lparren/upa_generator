@@ -22,7 +22,7 @@ python -m upa_generator jaren
 #   2026  upa_2026_request.xsd   .../2026/01
 ```
 
-* `--jaar JJJJ` (vóór het subcommando) kiest `xsd/upa_JJJJ_request.xsd` (of een
+* `--jaar JJJJ` (vóór of na het subcommando) kiest `xsd/upa_JJJJ_request.xsd` (of een
   `upa_JJJJ_request.zip` waarin die zit). Zonder `--jaar` wordt het nieuwste jaar gebruikt.
 * `--xsd bestand.xsd` gebruikt in plaats daarvan een opgegeven XSD; `--xsd-dir` (of de
   omgevingsvariabele `UPA_XSD_DIR`) wijst naar een andere map met XSD's.
@@ -152,7 +152,7 @@ woonland en woonplaats. Namen, straten en plaatsen staan in `upa_generator/buite
 Opties van `sample`: `--werknemers`, `--tijdvak MND|VWK`, `--periode`, `--seed`, `--lhnr`,
 `--werkgever`, `--regelingen regelingen.json`, `--json-out`, `--overzicht werknemers.csv`,
 `--testnummers`, `--random-bsn`, `--buitenland-pct`, `--landen`. Gebruik `--jaar` of `--xsd`
-(vóór het subcommando) voor een ander UPA-jaar.
+voor een ander UPA-jaar.
 
 Voorbeeld `regelingen.json`:
 

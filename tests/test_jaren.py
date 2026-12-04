@@ -124,6 +124,16 @@ def test_cli_jaar_and_autodetect(tmp_path, capsys):
     assert main(["jaren"]) == 0
 
 
+def test_cli_jaar_optie_na_subcommando(tmp_path):
+    out = tmp_path / "s.xml"
+    assert main(["sample", "-o", str(out), "--werknemers", "2", "--seed", "1", "--jaar", "2022"]) == 0
+    assert etree.QName(etree.parse(str(out)).getroot()).namespace == ns(2022)
+    # optie vóór het subcommando blijft gelden als hij erna ontbreekt
+    assert main(["--jaar", "2023", "sample", "-o", str(out), "--werknemers", "2"]) == 0
+    assert etree.QName(etree.parse(str(out)).getroot()).namespace == ns(2023)
+    assert main(["--jaar", "2026", "validate", str(out), "--jaar", "2023"]) == 0
+
+
 def test_cli_jaar_een_bestand(tmp_path):
     assert main(["--jaar", "2023", "jaar", "-o", str(tmp_path), "--werknemers", "5",
                  "--seed", "2", "--een-bestand"]) == 0

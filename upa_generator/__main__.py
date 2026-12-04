@@ -86,13 +86,24 @@ def _validate(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    def jaar_opties(parser, default):
+        parser.add_argument("--jaar", type=int, default=default,
+                            help="UPA-jaar; gebruikt xsd/upa_<jaar>_request.xsd en de namespace "
+                                 "daarvan (standaard: het nieuwste beschikbare jaar)")
+        parser.add_argument("--xsd", default=default, help="opgegeven XSD-bestand (gaat voor --jaar)")
+        parser.add_argument("--xsd-dir", default=default,
+                            help=f"map met de XSD's per jaar (standaard: {XSD_DIR})")
+
     p = argparse.ArgumentParser(prog="upa_generator", description="Genereer UPA XML-bestanden.")
-    p.add_argument("--jaar", type=int,
-                   help="UPA-jaar; gebruikt xsd/upa_<jaar>_request.xsd en de namespace daarvan "
-                        "(standaard: het nieuwste beschikbare jaar)")
-    p.add_argument("--xsd", help="opgegeven XSD-bestand (gaat voor --jaar)")
-    p.add_argument("--xsd-dir", help=f"map met de XSD's per jaar (standaard: {XSD_DIR})")
+    jaar_opties(p, None)
+    # --jaar / --xsd / --xsd-dir mogen vóór én na het subcommando staan. In de
+    # subcommando's is de standaard SUPPRESS, zodat een waarde van vóór het
+    # subcommando niet wordt overschreven als de optie erna ontbreekt.
+    gemeenschappelijk = argparse.ArgumentParser(add_help=False)
+    jaar_opties(gemeenschappelijk, argparse.SUPPRESS)
     sub = p.add_subparsers(dest="cmd", required=True)
+    _add_parser = sub.add_parser
+    sub.add_parser = lambda *a, **kw: _add_parser(*a, parents=[gemeenschappelijk], **kw)
 
     sub.add_parser("jaren", help="toon de beschikbare UPA-jaren, XSD's en namespaces")
 
