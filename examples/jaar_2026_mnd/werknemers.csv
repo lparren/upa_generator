@@ -1,0 +1,11 @@
+﻿NumIV;PersNr;BSN;Voorletters;Voorvoegsel;Achternaam;Geboortedatum;DatumInDienst;DatumUitDienst;Jaarsalaris;Parttime%;Nationaliteit;Woonland;Woonplaats
+1;P000001;999995686;LM;;Bakker;1985-10-08;2023-04-27;2026-01-06;73500;60;0001 Nederlandse;NL;Zwolle
+2;P000002;999995790;NC;;Mulder;1985-10-20;2015-04-06;;93500;80;0001 Nederlandse;NL;Eindhoven
+3;P000003;999997312;W;;Dijkstra;2004-01-20;2025-03-26;;46500;50;0001 Nederlandse;NL;Arnhem
+4;P000004;999991164;RT;;Dekker;1969-03-15;2021-02-02;;81000;80;0001 Nederlandse;NL;Den Haag
+5;P000005;999992533;E;;Dekker;2002-12-18;2025-07-07;;92500;50;0001 Nederlandse;NL;Utrecht
+6;P000006;999996794;PD;de;Boer;2003-07-25;2024-08-13;;63000;60;0001 Nederlandse;NL;Arnhem
+7;P000007;999997026;EP;;Visser;1998-03-13;2025-03-01;;30000;100;0001 Nederlandse;NL;Eindhoven
+8;P000008;999996289;R;;Goossens;1977-11-01;2010-07-24;;94500;80;0052 Belgische;BE;Genk
+9;P000009;999994761;D;;Visser;1972-02-22;2026-10-29;;36500;100;0001 Nederlandse;NL;Arnhem
+10;P000010;799890959;WF;;Jansen;1962-04-18;2016-06-13;;56000;80;0001 Nederlandse;NL;Eindhoven

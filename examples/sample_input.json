@@ -1,0 +1,264 @@
+{
+  "@Version": "1.0",
+  "Bericht": {
+    "IdBer": "19db3ad0ddd1dfb23b982ef8daf61a26",
+    "DatTdAanm": "2026-02-05T09:00:00",
+    "ContPers": "Afdeling Salarisadministratie",
+    "TelNr": "0201234567",
+    "RelNr": "14942603",
+    "GebrSwPakket": "upa_generator 1.0",
+    "IdLcr": "LCR000001",
+    "NmLcr": "Voorbeeld Loonsoftware"
+  },
+  "AdministratieveEenheid": {
+    "LhNr": "958224122L01",
+    "NmIP": "Voorbeeld Werkgever B.V.",
+    "TvkCd": "MND",
+    "TijdvakAangifte": {
+      "DatAanvTv": "2026-01-01",
+      "DatEindTv": "2026-01-31",
+      "VolledigeAangifte": {
+        "CollectieveAangifte": {
+          "TotaalRegelingen": [
+            {
+              "RegKnmrk": "OPNP",
+              "TotRegLn": "12762.87",
+              "TotGrslPremie": "9927.06",
+              "TotPremieReg": "2432.14",
+              "TotAantVerlUReg": "292",
+              "TotIkvReg": 3,
+              "TotPersReg": 3
+            },
+            {
+              "RegKnmrk": "AOP",
+              "TotRegLn": "12762.87",
+              "TotGrslPremie": "9927.06",
+              "TotPremieReg": "79.41",
+              "TotAantVerlUReg": "292",
+              "TotIkvReg": 3,
+              "TotPersReg": 3
+            }
+          ]
+        },
+        "InkomstenverhoudingInitieel": [
+          {
+            "NumIV": 1,
+            "DatAanv": "2018-03-31",
+            "PersNr": "P000001",
+            "NatuurlijkPersoon": {
+              "SofiNr": "999990299",
+              "Voorl": "T",
+              "SignNm": "Brouwer",
+              "Gebdat": "1967-10-19",
+              "Nat": "0001",
+              "Gesl": 1,
+              "AdresBinnenland": {
+                "Str": "Molenweg",
+                "HuisNr": 60,
+                "Pc": "3011TX",
+                "Woonpl": "Rotterdam"
+              }
+            },
+            "Inkomstenperiode": [
+              {
+                "DatAanv": "2018-03-31",
+                "SrtIV": "15",
+                "IndArbovOnbepTd": true,
+                "LbTab": "010",
+                "FuncOms": "Teamleider",
+                "AantUNormWk": "36",
+                "AantUCntrWk": "21.60",
+                "PtPerc": "60",
+                "IndGenReg": false
+              }
+            ],
+            "Werknemersgegevens": {
+              "LnUBruto": "4175.00",
+              "LnLbPh": "4175.00",
+              "LnSV": "4175.00",
+              "LnTabBB": "4175.00",
+              "VakBsl": "0.00",
+              "OpgRchtVakBsl": "334.00",
+              "OpnAvwb": 0,
+              "OpbAvwb": 0,
+              "LnInGld": "4175.00",
+              "LnOwrk": 0,
+              "AantVerlU": 94,
+              "Prov": 0,
+              "OnrTsl": 0
+            },
+            "RegelingGegevens": [
+              {
+                "DatAanvRegGeg": "2026-01-01",
+                "DatEindRegGeg": "2026-01-31",
+                "IndEindDln": false,
+                "RegKnmrk": "OPNP",
+                "RegLn": "4509.00",
+                "PremieGrslg": "3585.25",
+                "PremieTot": "878.39",
+                "PremieWkn": "329.40",
+                "AantVerlUPens": "94"
+              },
+              {
+                "DatAanvRegGeg": "2026-01-01",
+                "DatEindRegGeg": "2026-01-31",
+                "IndEindDln": false,
+                "RegKnmrk": "AOP",
+                "RegLn": "4509.00",
+                "PremieGrslg": "3585.25",
+                "PremieTot": "28.68",
+                "PremieWkn": "0.00",
+                "AantVerlUPens": "94"
+              }
+            ]
+          },
+          {
+            "NumIV": 2,
+            "DatAanv": "2023-02-26",
+            "PersNr": "P000002",
+            "NatuurlijkPersoon": {
+              "SofiNr": "999998377",
+              "Voorl": "DC",
+              "SignNm": "Hendriks",
+              "Gebdat": "1984-12-15",
+              "Nat": "0001",
+              "Gesl": 2,
+              "AdresBinnenland": {
+                "Str": "Julianastraat",
+                "HuisNr": 72,
+                "Pc": "6811EG",
+                "Woonpl": "Arnhem"
+              }
+            },
+            "Inkomstenperiode": [
+              {
+                "DatAanv": "2023-02-26",
+                "SrtIV": "15",
+                "IndArbovOnbepTd": true,
+                "LbTab": "010",
+                "FuncOms": "Salarisadministrateur",
+                "AantUNormWk": "36",
+                "AantUCntrWk": "36.00",
+                "PtPerc": "100",
+                "IndGenReg": false
+              }
+            ],
+            "Werknemersgegevens": {
+              "LnUBruto": "6291.67",
+              "LnLbPh": "6291.67",
+              "LnSV": "6291.67",
+              "LnTabBB": "6291.67",
+              "VakBsl": "0.00",
+              "OpgRchtVakBsl": "503.33",
+              "OpnAvwb": 0,
+              "OpbAvwb": 0,
+              "LnInGld": "6291.67",
+              "LnOwrk": 0,
+              "AantVerlU": 156,
+              "Prov": 0,
+              "OnrTsl": 0
+            },
+            "RegelingGegevens": [
+              {
+                "DatAanvRegGeg": "2026-01-01",
+                "DatEindRegGeg": "2026-01-31",
+                "IndEindDln": false,
+                "RegKnmrk": "OPNP",
+                "RegLn": "6795.00",
+                "PremieGrslg": "5255.42",
+                "PremieTot": "1287.58",
+                "PremieWkn": "482.84",
+                "AantVerlUPens": "156"
+              },
+              {
+                "DatAanvRegGeg": "2026-01-01",
+                "DatEindRegGeg": "2026-01-31",
+                "IndEindDln": false,
+                "RegKnmrk": "AOP",
+                "RegLn": "6795.00",
+                "PremieGrslg": "5255.42",
+                "PremieTot": "42.04",
+                "PremieWkn": "0.00",
+                "AantVerlUPens": "156"
+              }
+            ]
+          },
+          {
+            "NumIV": 3,
+            "DatAanv": "2023-02-07",
+            "DatEind": "2026-01-15",
+            "PersNr": "P000003",
+            "NatuurlijkPersoon": {
+              "SofiNr": "999993112",
+              "Voorl": "B",
+              "SignNm": "Willems",
+              "Gebdat": "1983-09-24",
+              "Nat": "0052",
+              "Gesl": 1,
+              "AdresBuitenland": {
+                "Str": "Grote Markt",
+                "HuisNr": "50",
+                "Pc": "3600",
+                "Woonpl": "Genk",
+                "Reg": "Limburg",
+                "LandCd": "BE"
+              }
+            },
+            "Inkomstenperiode": [
+              {
+                "DatAanv": "2023-02-07",
+                "SrtIV": "15",
+                "IndArbovOnbepTd": true,
+                "LbTab": "010",
+                "FuncOms": "Projectleider",
+                "AantUNormWk": "40",
+                "AantUCntrWk": "20.00",
+                "PtPerc": "50",
+                "IndGenReg": false
+              }
+            ],
+            "Werknemersgegevens": {
+              "LnUBruto": "1350.81",
+              "LnLbPh": "1350.81",
+              "LnSV": "1350.81",
+              "LnTabBB": "1350.81",
+              "VakBsl": "0.00",
+              "OpgRchtVakBsl": "108.06",
+              "OpnAvwb": 0,
+              "OpbAvwb": 0,
+              "LnInGld": "1350.81",
+              "LnOwrk": 0,
+              "AantVerlU": 42,
+              "Prov": 0,
+              "OnrTsl": 0
+            },
+            "RegelingGegevens": [
+              {
+                "DatAanvRegGeg": "2026-01-01",
+                "DatEindRegGeg": "2026-01-15",
+                "IndEindDln": true,
+                "RegKnmrk": "OPNP",
+                "RegLn": "1458.87",
+                "PremieGrslg": "1086.39",
+                "PremieTot": "266.17",
+                "PremieWkn": "99.81",
+                "AantVerlUPens": "42"
+              },
+              {
+                "DatAanvRegGeg": "2026-01-01",
+                "DatEindRegGeg": "2026-01-15",
+                "IndEindDln": true,
+                "RegKnmrk": "AOP",
+                "RegLn": "1458.87",
+                "PremieGrslg": "1086.39",
+                "PremieTot": "8.69",
+                "PremieWkn": "0.00",
+                "AantVerlUPens": "42"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

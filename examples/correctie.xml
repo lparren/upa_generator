@@ -1,0 +1,36 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<PensioenAangifte xmlns="http://www.pensioenfederatie.nl/uniformePensioenAangifte/2026/01" Version="1.0">
+  <Bericht>
+    <IdBer>CORR-2026-03-0001</IdBer>
+    <DatTdAanm>2026-04-05T10:15:00</DatTdAanm>
+    <ContPers>Afdeling Salarisadministratie</ContPers>
+    <TelNr>0201234567</TelNr>
+    <RelNr>12345678</RelNr>
+    <GebrSwPakket>upa_generator 1.0</GebrSwPakket>
+    <IdLcr>LCR000001</IdLcr>
+  </Bericht>
+  <AdministratieveEenheid>
+    <LhNr>123456782L01</LhNr>
+    <NmIP>Voorbeeld Werkgever B.V.</NmIP>
+    <TvkCd>MND</TvkCd>
+    <TijdvakCorrectie>
+      <DatAanvTv>2026-02-01</DatAanvTv>
+      <DatEindTv>2026-02-28</DatEindTv>
+      <CollectieveAangifte>
+        <TotaalRegelingen>
+          <RegKnmrk>OPNP</RegKnmrk>
+          <TotRegLn>4212.00</TotRegLn>
+          <TotGrslPremie>2672.56</TotGrslPremie>
+          <TotPremieReg>654.78</TotPremieReg>
+          <TotAantVerlUReg>165.00</TotAantVerlUReg>
+          <TotIkvReg>1</TotIkvReg>
+          <TotPersReg>1</TotPersReg>
+        </TotaalRegelingen>
+      </CollectieveAangifte>
+      <InkomstenverhoudingIntrekking>
+        <NumIV>7</NumIV>
+        <SofiNr>111222333</SofiNr>
+      </InkomstenverhoudingIntrekking>
+    </TijdvakCorrectie>
+  </AdministratieveEenheid>
+</PensioenAangifte>

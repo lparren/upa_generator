@@ -1,0 +1,5 @@
+lxml>=4.9
+pytest>=7
+# optioneel, alleen voor --testnummers met een .ods-bestand:
+# pandas
+# odfpy

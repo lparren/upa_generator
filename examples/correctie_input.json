@@ -1,0 +1,39 @@
+{
+  "@Version": "1.0",
+  "Bericht": {
+    "IdBer": "CORR-2026-03-0001",
+    "DatTdAanm": "2026-04-05T10:15:00",
+    "ContPers": "Afdeling Salarisadministratie",
+    "TelNr": "0201234567",
+    "RelNr": "12345678",
+    "GebrSwPakket": "upa_generator 1.0",
+    "IdLcr": "LCR000001"
+  },
+  "AdministratieveEenheid": {
+    "LhNr": "123456782L01",
+    "NmIP": "Voorbeeld Werkgever B.V.",
+    "TvkCd": "MND",
+    "TijdvakCorrectie": [
+      {
+        "DatAanvTv": "2026-02-01",
+        "DatEindTv": "2026-02-28",
+        "CollectieveAangifte": {
+          "TotaalRegelingen": [
+            {
+              "RegKnmrk": "OPNP",
+              "TotRegLn": "4212.00",
+              "TotGrslPremie": "2672.56",
+              "TotPremieReg": "654.78",
+              "TotAantVerlUReg": "165.00",
+              "TotIkvReg": 1,
+              "TotPersReg": 1
+            }
+          ]
+        },
+        "InkomstenverhoudingIntrekking": [
+          { "NumIV": 7, "SofiNr": "111222333" }
+        ]
+      }
+    ]
+  }
+}
