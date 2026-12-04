@@ -4,10 +4,13 @@ import re
 
 import pytest
 
-from upa_generator import UpaXmlBuilder, generate_sample, generate_year, combineer_tot_een_bericht, maak_bestandsnaam
+from upa_generator import (
+    UpaXmlBuilder, combineer_tot_een_bericht, generate_sample, generate_year, latest_year, maak_bestandsnaam,
+)
 from upa_generator.__main__ import main
 from upa_generator.bestandsnaam import MAX_LENGTE, datum_tijd, schoon
 
+JAAR = latest_year()
 PATROON = re.compile(r"^UPA_(\w+?)_([^_\s]+)_(\d{8}_\d{8})_([^_\s]+)_UPA\.xml$")
 
 
@@ -36,7 +39,7 @@ def test_naam_uit_bericht_en_standaard_omschrijving():
     assert m.group(1) == "123456782L01"
     assert m.group(2) == data["Bericht"]["IdBer"]
     assert m.group(3) == data["Bericht"]["DatTdAanm"].strftime("%Y%m%d_%H%M%S") + "00"
-    assert m.group(4) == "MND20260301"
+    assert m.group(4) == f"MND{JAAR}0301"
 
 
 def test_eigen_omschrijving_zonder_spaties():
@@ -53,7 +56,7 @@ def test_max_1000_tekens():
 
 def test_omschrijving_met_correcties():
     tree = UpaXmlBuilder().build(combineer_tot_een_bericht(generate_year(werknemers=3, seed=1)))
-    assert maak_bestandsnaam(tree).endswith("_MND20261201-plus-11-correcties_UPA.xml")
+    assert maak_bestandsnaam(tree).endswith(f"_MND{JAAR}1201-plus-11-correcties_UPA.xml")
 
 
 def test_cli_sample_build_jaar(tmp_path):

@@ -2,7 +2,8 @@
 
     python -m upa_generator [--jaar 2024] sample   -o uit.xml [--werknemers 10 --tijdvak MND --periode 3]
     python -m upa_generator [--jaar 2024] jaar     -o uitmap [--werknemers 10 --tijdvak MND]
-    python -m upa_generator [--jaar 2024] build    invoer.json -o uit.xml [--fit]
+    python -m upa_generator [--jaar 2024] build    invoer.json -o uitmap [--fit]
+        (zonder --jaar: het jaar van DatAanvTv in de invoer)
     python -m upa_generator validate uit.xml ...   (UPA-jaar wordt bepaald uit de namespace)
     python -m upa_generator jaren                  (beschikbare UPA-jaren tonen)
 
@@ -82,6 +83,17 @@ def _schrijf_json(data, xml_pad: Path) -> Path:
     pad.write_text(json.dumps(_strip_none(data), indent=2, default=_json_default, ensure_ascii=False),
                    encoding="utf-8")
     return pad
+
+
+def _jaar_uit_invoer(data: dict, xsd_dir=None) -> int | None:
+    """UPA-jaar uit de eerste DatAanvTv in de JSON-invoer; None als dat jaar geen XSD heeft."""
+    ae = data.get("AdministratieveEenheid") or {}
+    blokken = [ae.get("TijdvakAangifte")] + list(ae.get("TijdvakCorrectie") or [])
+    for blok in blokken:
+        if isinstance(blok, dict) and str(blok.get("DatAanvTv", ""))[:4].isdigit():
+            jaar = int(str(blok["DatAanvTv"])[:4])
+            return jaar if jaar in available_xsds(xsd_dir) else None
+    return None
 
 
 def _validate(args) -> int:
@@ -192,7 +204,14 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "validate":
             return _validate(args)
-        xsd = resolve_xsd(args.xsd, args.jaar, args.xsd_dir)
+        jaar = args.jaar
+        if args.cmd == "build":
+            data = json.loads(Path(args.input).read_text("utf-8"))
+            if not (args.xsd or args.jaar or args.fit):
+                # Zonder --jaar: het jaar van de tijdvakken in de invoer (als die XSD er is),
+                # zodat bijv. een JSON-bestand van 2026 ook na de komst van 2027 blijft werken.
+                jaar = _jaar_uit_invoer(data, args.xsd_dir)
+        xsd = resolve_xsd(args.xsd, jaar, args.xsd_dir)
         builder = UpaXmlBuilder(xsd)
         print(f"UPA {builder.year} ({xsd.name}, namespace {builder.ns})")
         if args.cmd == "sample":
@@ -255,7 +274,6 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"Geschreven: {pad} ({tv.start} - {tv.eind}, {n} ikv's) - geldig")
 
         elif args.cmd == "build":
-            data = json.loads(Path(args.input).read_text("utf-8"))
             if args.fit:
                 data, dropped = builder.fit(data)
                 for d in dropped:

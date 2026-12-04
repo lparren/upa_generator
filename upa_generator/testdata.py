@@ -79,8 +79,8 @@ def _vierweken_starts(year: int) -> list[dt.date]:
     Tijdvak 1 loopt van 1 januari tot en met de zondag van ISO-week 4;
     tijdvak n (2..13) begint op de maandag van ISO-week 4(n-1)+1; tijdvak 13 eindigt
     op 31 december (en beslaat in een jaar met 53 weken dus 5 weken). Dit komt
-    overeen met de codelijst DatAanvTv in de XSD van 2026 en wordt gebruikt voor
-    jaren waarvan de XSD geen codelijst heeft (2025 en eerder).
+    overeen met de codelijsten DatAanvTv/DatEindTv in de XSD's van 2026 en 2027;
+    ``tijdvak()`` controleert dat voor elk jaar met zo'n codelijst.
     """
     return [dt.date(year, 1, 1)] + [dt.date.fromisocalendar(year, 4 * n + 1, 1) for n in range(1, 13)]
 
@@ -97,20 +97,23 @@ def tijdvak(code: str, nummer: int, year: int, xsd_path=None) -> Tijdvak:
         if not 1 <= nummer <= 13:
             raise ValueError("VWK-periode moet 1..13 zijn")
         starts = _vierweken_starts(year)
-        # Sinds 2026 noemt de XSD de toegestane DatAanvTv-waarden: gebruik die
-        # (de vierwekenstarts zijn de waarden die niet op de 1e van een maand vallen).
+        start = starts[nummer - 1]
+        eind = starts[nummer] - dt.timedelta(days=1) if nummer < 13 else dt.date(year, 12, 31)
+        # Sinds 2026 noemt de XSD de toegestane DatAanvTv/DatEindTv-waarden. Die
+        # codelijst is MND en VWK door elkaar (en een VWK-grens kan op de 1e van
+        # een maand vallen, zoals 1 feb en 1 mrt 2027), dus de VWK-tijdvakken zijn
+        # er niet uit af te leiden. We berekenen ze en controleren ze tegen de lijst.
         if xsd_path:
             schema = load_schema(xsd_path)
         else:
             schema = load_schema(year=year) if year in available_years() else None
-        enum = schema.enumeration("DatAanvTv") if schema else []
-        if enum and schema.year == year:
-            starts = sorted(
-                dt.date.fromisoformat(v) for v in enum
-                if dt.date.fromisoformat(v).day != 1 or v.endswith("-01-01")
-            )
-        start = starts[nummer - 1]
-        eind = starts[nummer] - dt.timedelta(days=1) if nummer < 13 else dt.date(year, 12, 31)
+        if schema is not None and schema.year == year:
+            for element, datum in (("DatAanvTv", start), ("DatEindTv", eind)):
+                toegestaan = schema.enumeration(element)
+                if toegestaan and datum.isoformat() not in toegestaan:
+                    raise ValueError(
+                        f"VWK-tijdvak {nummer} van {year}: {element} {datum.isoformat()} "
+                        f"staat niet in de codelijst van de XSD")
         return Tijdvak(code, nummer, start, eind)
     raise ValueError("tijdvakcode moet MND of VWK zijn")
 

@@ -5,11 +5,12 @@ import pytest
 from lxml import etree
 
 from upa_generator import (
-    UpaBuildError, UpaValidationError, UpaXmlBuilder, elfproef_ok, generate_sample,
+    UpaBuildError, UpaValidationError, UpaXmlBuilder, elfproef_ok, generate_sample, latest_year,
 )
 
 EXAMPLES = Path(__file__).parent.parent / "examples"
-NS = {"u": "http://www.pensioenfederatie.nl/uniformePensioenAangifte/2026/01"}
+JAAR = latest_year()   # de tests draaien op het nieuwste jaar (de standaard)
+NS = {"u": f"http://www.pensioenfederatie.nl/uniformePensioenAangifte/{JAAR}/01"}
 
 
 @pytest.fixture(scope="module")
@@ -60,14 +61,15 @@ def test_unknown_key_raises(builder):
 
 def test_invalid_value_raises(builder):
     data = generate_sample(werknemers=1, seed=5)
-    data["AdministratieveEenheid"]["TijdvakAangifte"]["DatAanvTv"] = "2026-01-02"
+    data["AdministratieveEenheid"]["TijdvakAangifte"]["DatAanvTv"] = f"{JAAR}-01-02"
     with pytest.raises(UpaValidationError):
         builder.build(data)
 
 
 @pytest.mark.parametrize("name", ["sample_input.json", "correctie_input.json"])
-def test_example_json_files(builder, name):
-    builder.build(json.loads((EXAMPLES / name).read_text("utf-8")))
+def test_example_json_files(name):
+    # de voorbeelden in examples/ zijn gegevens van 2026
+    UpaXmlBuilder(year=2026).build(json.loads((EXAMPLES / name).read_text("utf-8")))
 
 
 @pytest.mark.parametrize("code,aantal", [("MND", 12), ("VWK", 13)])

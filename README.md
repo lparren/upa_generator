@@ -20,6 +20,7 @@ python -m upa_generator jaren
 #   2022  upa_2022_request.xsd   .../2022/01
 #   ...
 #   2026  upa_2026_request.xsd   .../2026/01
+#   2027  upa_2027_request.xsd   .../2027/01
 ```
 
 * `--jaar JJJJ` (vóór of na het subcommando) kiest `xsd/upa_JJJJ_request.xsd` (of een
@@ -48,12 +49,15 @@ kent. De belangrijkste structurele verschillen:
 | 2024 | `TotPersReg` toegevoegd (verplicht), `IndMeet` vervallen |
 | 2025 | `VerlofUReg` toegevoegd (optioneel) |
 | 2026 | Herzien in lijn met de XSD van de Loonaangifte (types hernoemd naar `UPA…`); adres is een verplichte keuze; codelijsten voor `DatAanvTv`/`DatEindTv` |
+| 2027 | Als 2026, met de codelijsten `DatAanvTv`/`DatEindTv` voor 2027; in `Verlof` is één van `UrenVerl`/`PercVerl` verplicht (in 2026: hoogstens één). De generator vult `Verlof` niet; bij eigen JSON-invoer controleert de validatie dit |
 
-Vierwekentijdvakken (VWK): in 2026 staan de toegestane datums in de XSD en die worden
-gebruikt. Voor eerdere jaren worden ze met dezelfde regel berekend: tijdvak 1 loopt van
-1 januari tot en met de zondag van ISO-week 4, tijdvak 2–12 zijn vier weken vanaf de maandag
-van ISO-week 5, 9, …, 45, en tijdvak 13 loopt van de maandag van week 49 tot en met
-31 december. Dit levert precies de codelijst van 2026 op.
+Vierwekentijdvakken (VWK) worden voor elk jaar met dezelfde regel berekend: tijdvak 1 loopt
+van 1 januari tot en met de zondag van ISO-week 4, tijdvak 2–12 zijn vier weken vanaf de
+maandag van ISO-week 5, 9, …, 45, en tijdvak 13 loopt van de maandag van week 49 tot en met
+31 december. Sinds 2026 staan de toegestane datums ook in de XSD (MND en VWK samen in één
+codelijst); de berekende datums worden daartegen gecontroleerd en geven een duidelijke fout
+als ze er niet in staan. De VWK-tijdvakken zijn niet uit die codelijst af te leiden: in 2027
+vallen de VWK-grenzen van 1 februari en 1 maart samen met het begin van een maand.
 
 ## Bestandsnamen
 
@@ -89,21 +93,21 @@ python -m upa_generator sample -o out --werknemers 10 --tijdvak MND --periode 3
 python -m upa_generator sample -o out --tijdvak VWK --periode 13 --seed 42 --json-out invoer.json --omschrijving "VWK 13 test"
 
 # Heel jaar: één bestand per tijdvak (12 x MND of 13 x VWK) in één map
-python -m upa_generator jaar -o out/2026 --werknemers 25 --tijdvak MND --seed 1
-#   -> out/2026/UPA_<LhNr>_<IdBer>_<DatTdAanm>_MND20260101_UPA.xml ... _MND20261201_UPA.xml
+python -m upa_generator jaar -o out/2027 --werknemers 25 --tijdvak MND --seed 1
+#   -> out/2027/UPA_<LhNr>_<IdBer>_<DatTdAanm>_MND20270101_UPA.xml ... _MND20271201_UPA.xml
 #      (--json schrijft ook de JSON per tijdvak)
-#   -> out/2026/werknemers.csv   (BSN, naam, datums per werknemer)
+#   -> out/2027/werknemers.csv   (BSN, naam, datums per werknemer)
 
 # Heel jaar in ÉÉN bestand: laatste tijdvak als VolledigeAangifte + eerdere tijdvakken als TijdvakCorrectie
-python -m upa_generator jaar -o out/2026 --werknemers 25 --een-bestand
-#   -> out/2026/UPA_..._MND20261201-plus-11-correcties_UPA.xml   (dec + 11 correcties; VWK: tijdvak 13 + 12)
-python -m upa_generator jaar -o out/2026 --een-bestand --actueel 6   # juni + correcties jan-mei
+python -m upa_generator jaar -o out/2027 --werknemers 25 --een-bestand
+#   -> out/2027/UPA_..._MND20271201-plus-11-correcties_UPA.xml   (dec + 11 correcties; VWK: tijdvak 13 + 12)
+python -m upa_generator jaar -o out/2027 --een-bestand --actueel 6   # juni + correcties jan-mei
 
 # Heel jaar in ÉÉN bestand met ALLEEN correcties (geen TijdvakAangifte): 12 x MND of 13 x VWK
-python -m upa_generator jaar -o out/2026 --werknemers 25 --alleen-correcties
-#   -> out/2026/UPA_..._correcties-MND20260101-tm-20261201_UPA.xml
-python -m upa_generator jaar -o out/2026 --tijdvak VWK --alleen-correcties              # 13 correcties
-python -m upa_generator jaar -o out/2026 --alleen-correcties --actueel 6               # correcties jan-jun
+python -m upa_generator jaar -o out/2027 --werknemers 25 --alleen-correcties
+#   -> out/2027/UPA_..._correcties-MND20270101-tm-20271201_UPA.xml
+python -m upa_generator jaar -o out/2027 --tijdvak VWK --alleen-correcties              # 13 correcties
+python -m upa_generator jaar -o out/2027 --alleen-correcties --actueel 6               # correcties jan-jun
 
 # XML bouwen uit eigen JSON (bijvoorbeeld een export uit het salarissysteem)
 python -m upa_generator build examples/correctie_input.json -o out --omschrijving correctie-februari
@@ -118,6 +122,10 @@ python -m upa_generator --jaar 2022 jaar -o out/2022 --tijdvak VWK --een-bestand
 # JSON van een ander jaar omzetten: elementen weglaten die het doeljaar niet kent
 python -m upa_generator --jaar 2025 build invoer_2026.json -o out/2025 --fit
 ```
+
+Zonder `--jaar` gebruikt `build` het jaar van de eerste `DatAanvTv` in de JSON (als daar een
+XSD voor is), zodat bijvoorbeeld `examples/correctie_input.json` (2026) ook na de komst van
+de XSD van 2027 werkt. Met `--fit` of zonder bruikbare datum is de standaard het nieuwste jaar.
 
 `build` is standaard streng: een element dat in het gekozen jaar niet bestaat, geeft een
 foutmelding. `--fit` laat zulke elementen weg (en toont ze). Elementen die in het doeljaar
@@ -237,7 +245,7 @@ pad = builder.write_to_dir(data, "out", "mijn test")   # valideert tegen de XSD 
 # -> out/UPA_<LhNr>_<IdBer>_<DatTdAanm>_mijn-test_UPA.xml
 # builder.write(data, "eigen_naam.xml") schrijft naar een zelfgekozen pad
 
-available_years()                               # [2020, 2021, 2022, 2023, 2024, 2025, 2026]
+available_years()                               # [2020, 2021, ..., 2026, 2027]
 builder_for_document(pad).year                  # 2024, uit de namespace
 data, weggelaten = UpaXmlBuilder(year=2025).fit(data)   # elementen weglaten die 2025 niet kent
 ```

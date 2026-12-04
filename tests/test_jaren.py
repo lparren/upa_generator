@@ -9,7 +9,7 @@ from upa_generator import (
     UpaBuildError, UpaValidationError, UpaXmlBuilder, available_years, builder_for_document,
     combineer_tot_een_bericht, generate_sample, generate_year, latest_year, load_schema, tijdvak,
 )
-from upa_generator.__main__ import main
+from upa_generator.__main__ import _json_default, main
 from upa_generator.testdata import _vierweken_starts
 
 JAREN = available_years()
@@ -20,7 +20,7 @@ def ns(year):
 
 
 def test_years_found():
-    assert {2020, 2021, 2022, 2023, 2024, 2025, 2026} <= set(JAREN)
+    assert {2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027} <= set(JAREN)
     assert latest_year() == max(JAREN)
 
 
@@ -49,10 +49,11 @@ def test_year_generation_valid_with_correct_namespace(jaar, code, n):
 @pytest.mark.parametrize("element,present_in", [
     ("ExtrSal", {2020, 2021}),
     ("OpgRchtExtrSal", {2020, 2021}),
-    ("OpnAvwb", {2022, 2023, 2024, 2025, 2026}),
-    ("IndEindDln", {2022, 2023, 2024, 2025, 2026}),
-    ("IndGenReg", {2023, 2024, 2025, 2026}),
-    ("TotPersReg", {2024, 2025, 2026}),
+    # "vanaf jaar X" = X t/m het nieuwste jaar, zodat een nieuwe XSD geen testwijziging vraagt
+    ("OpnAvwb", set(range(2022, max(JAREN) + 1))),
+    ("IndEindDln", set(range(2022, max(JAREN) + 1))),
+    ("IndGenReg", set(range(2023, max(JAREN) + 1))),
+    ("TotPersReg", set(range(2024, max(JAREN) + 1))),
 ])
 def test_year_specific_elements(element, present_in):
     for jaar in JAREN:
@@ -68,11 +69,66 @@ def test_decimals_from_xsd_facets_all_years():
         assert len(tree.findtext(f".//{{{ns(jaar)}}}LnUBruto").split(".")[1]) == 2
 
 
-def test_vierweken_rule_matches_2026_code_list():
-    enum = load_schema(year=2026).enumeration("DatAanvTv")
-    starts = sorted(dt.date.fromisoformat(v) for v in enum
-                    if dt.date.fromisoformat(v).day != 1 or v.endswith("-01-01"))
-    assert starts == _vierweken_starts(2026)
+JAREN_MET_CODELIJST = [j for j in JAREN if load_schema(year=j).enumeration("DatAanvTv")]
+
+
+def test_codelijst_jaren():
+    assert {2026, 2027} <= set(JAREN_MET_CODELIJST)
+
+
+@pytest.mark.parametrize("jaar", JAREN_MET_CODELIJST)
+def test_vierweken_rule_matches_code_list(jaar):
+    """De codelijst is MND en VWK samen: elke MND- en VWK-grens staat erin, en verder niets."""
+    s = load_schema(year=jaar)
+    vwk = [tijdvak("VWK", n, jaar) for n in range(1, 14)]
+    mnd = [tijdvak("MND", n, jaar) for n in range(1, 13)]
+    assert [tv.start for tv in vwk] == _vierweken_starts(jaar)
+    assert set(s.enumeration("DatAanvTv")) == {tv.start.isoformat() for tv in vwk + mnd}
+    assert set(s.enumeration("DatEindTv")) == {tv.eind.isoformat() for tv in vwk + mnd}
+
+
+def test_vwk_2027_grenzen_op_de_eerste_van_de_maand():
+    # In 2027 begint ISO-week 5 op 1 februari en week 9 op 1 maart.
+    assert tijdvak("VWK", 1, 2027).eind == dt.date(2027, 1, 31)
+    assert tijdvak("VWK", 2, 2027).start == dt.date(2027, 2, 1)
+    assert tijdvak("VWK", 3, 2027).start == dt.date(2027, 3, 1)
+    assert tijdvak("VWK", 13, 2027).start == dt.date(2027, 12, 6)
+
+
+def _sample_met_verlof(jaar, verlof):
+    data = generate_sample(werknemers=1, seed=1, jaar=jaar)
+    ikv = data["AdministratieveEenheid"]["TijdvakAangifte"]["VolledigeAangifte"]["InkomstenverhoudingInitieel"][0]
+    ikv["Werknemersgegevens"]["Verlof"] = [dict(verlof)]
+    return data
+
+
+def test_verlof_2027_keuze_uren_of_percentage():
+    """2027: Verlof bevat precies één van UrenVerl/PercVerl (in 2026: hoogstens één)."""
+    b26, b27 = UpaXmlBuilder(year=2026), UpaXmlBuilder(year=2027)
+    for verlof, geldig_2026, geldig_2027 in [
+        ({"CdSrtVerl": "OSP"}, True, False),
+        ({"CdSrtVerl": "OSP", "UrenVerl": "8.00"}, True, True),
+        ({"CdSrtVerl": "OSP", "PercVerl": "50.00"}, True, True),
+        ({"CdSrtVerl": "OSP", "UrenVerl": "8.00", "PercVerl": "50.00"}, False, False),
+    ]:
+        for b, geldig in ((b26, geldig_2026), (b27, geldig_2027)):
+            data = _sample_met_verlof(b.year, verlof)
+            if geldig:
+                b.build(data)
+            else:
+                with pytest.raises((UpaValidationError, UpaBuildError)):
+                    b.build(data)
+
+
+def test_cli_build_kiest_jaar_uit_invoer(tmp_path, capsys):
+    """Zonder --jaar bouwt `build` een JSON-bestand met het jaar van DatAanvTv."""
+    for jaar in (2025, 2026, 2027):
+        invoer = tmp_path / f"in_{jaar}.json"
+        invoer.write_text(json.dumps(generate_sample(werknemers=2, seed=1, jaar=jaar), default=_json_default), "utf-8")
+        assert main(["build", str(invoer), "-o", str(tmp_path / str(jaar))]) == 0
+        assert f"UPA {jaar}" in capsys.readouterr().out
+        out = _enige_xml(tmp_path / str(jaar))
+        assert etree.QName(etree.parse(str(out)).getroot()).namespace == ns(jaar)
 
 
 @pytest.mark.parametrize("jaar", range(2020, 2031))
